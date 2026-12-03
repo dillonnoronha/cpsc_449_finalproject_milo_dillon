@@ -1,0 +1,43 @@
+/* Simple, plain styling for the whole app. */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #222; }
+h1 { margin: 0.5rem 0 1rem; }
+button { padding: 0.45rem 0.9rem; border: none; border-radius: 6px; background: #2f6fed; color: white; cursor: pointer; }
+button.secondary { background: #e3e6eb; color: #222; }
+button.danger { background: #d9433b; }
+input, textarea, select { padding: 0.45rem; border: 1px solid #c9ced6; border-radius: 6px; font: inherit; }
+textarea { min-height: 60px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e3e6eb; }
+
+.navbar { display: flex; gap: 1rem; align-items: center; padding: 0.75rem 1.5rem; background: white; border-bottom: 1px solid #ddd; }
+.spacer { flex: 1; }
+.page { max-width: 900px; margin: 0 auto; padding: 1rem; }
+.page.narrow { max-width: 420px; }
+.card { background: white; border: 1px solid #e0e3e8; border-radius: 8px; padding: 1rem; }
+.form { display: flex; flex-direction: column; gap: 0.75rem; }
+.form label { display: flex; flex-direction: column; gap: 0.25rem; }
+.row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.space-between { justify-content: space-between; }
+.error { color: #c0392b; margin: 0; }
+.notice { background: #fff8db; border: 1px solid #f0d98a; padding: 0.5rem 0.75rem; border-radius: 6px; }
+.muted { color: #777; margin: 0.25rem 0; }
+
+.stats { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.stat { flex: 1; min-width: 110px; text-align: center; }
+.stat b { display: block; font-size: 1.5rem; }
+
+.task-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.task { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-left: 5px solid #999; }
+.task.todo { border-left-color: #999; }
+.task.in_progress { border-left-color: #f0a500; }
+.task.completed { border-left-color: #2e9e5b; }
+.task.completed h3 { text-decoration: line-through; color: #777; }
+.task h3 { margin: 0 0 0.25rem; }
+.task p { margin: 0.25rem 0; }
+.task-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.holiday { color: #9a5b00; font-weight: 600; }
+
+.live { font-size: 0.9rem; color: #777; }
+.live.live { color: #2e9e5b; }
+.live.offline { color: #c0392b; }
