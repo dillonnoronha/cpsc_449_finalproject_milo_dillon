@@ -42,3 +42,4 @@ th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #e3e6eb; }
 .live.live { color: #2e9e5b; }
 .live.offline { color: #c0392b; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+.google-bar { margin-bottom: 1rem; }

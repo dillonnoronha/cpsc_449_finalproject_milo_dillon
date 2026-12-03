@@ -37,6 +37,11 @@ and Alembic. Apply the existing migrations before starting it.
 | GET | `/holidays/{year}` | Public, 200 with that year's public holidays from Nager.Date (`?country=US` optional) |
 | GET | `/holidays/check?date=YYYY-MM-DD` | Public, 200 saying whether the date is on or within 3 days of a holiday |
 | POST | `/tasks/{task_id}/reminder` | Signed-in owner, 200 with `task_id` and Resend `message_id`; 422 if the task has no due date; 503 if `RESEND_API_KEY` is not set; 502 if Resend fails |
+| GET | `/auth/google/status` | Signed in, 200 with `configured` (server has Google keys) and `connected` (you linked your calendar) |
+| GET | `/auth/google/start` | Signed in, 200 with the Google sign-in `url`; 503 if Google isn't set up |
+| GET | `/auth/google/callback` | Google redirects here after sign-in; saves tokens, then redirects to the frontend with `?google=connected` |
+| DELETE | `/auth/google` | Signed in, 204; forgets your Google tokens |
+| POST | `/tasks/{task_id}/calendar` | Signed-in owner, 200 with `event_id`; adds a 30-minute event at the due date. 422 without a due date, 409 if Google isn't connected |
 | WS | `/ws/tasks` | Signed-in owner, live "tasks changed" notifications (see below) |
 
 Both roles use the same owner-scoped task routes. A task owned by someone else,
@@ -53,7 +58,7 @@ all writable values you want to retain. Use a timezone offset in due dates.
 
 ## Planned Features
 
-- **Google Calendar:** Add task deadlines to the user's calendar (OAuth 2.0).
+- None right now. See the checklist below for what's left.
 
 ## Planned Technology Stack
 
@@ -106,7 +111,7 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 - [x] Build React frontend with login/register pages and protected routes
 - [x] Build task dashboard (create, edit, delete, status, stats)
 - [x] Connect public holiday API (Nager.Date)
-- [ ] Connect Google Calendar API
+- [x] Connect Google Calendar API
 - [x] Connect Resend API (reminder emails)
 - [x] Implement owner-scoped WebSocket task notifications
 - [x] Connect real-time task notifications to the client
@@ -355,6 +360,28 @@ Task notifications are in memory. Run the demo with one backend instance and
 one worker. Multiple instances or workers would need shared event delivery.
 Only successful task writes through this API trigger notifications.
 
+### Google Calendar setup (OAuth 2.0)
+
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
+2. **Google Auth platform → Get started**: app name `Taskly`, audience **External**. Under **Audience**, add the
+   Google accounts that will demo it as **test users**. Under **Data Access**, add the
+   `https://www.googleapis.com/auth/calendar.events.owned` scope.
+3. **Clients → Create client**, type **Web application**. Add JavaScript origin `http://localhost:5173` and
+   redirect URI `http://localhost:8000/auth/google/callback` (add the Railway URLs too once deployed).
+4. Put the values in `backend/.env` (never commit them):
+
+```dotenv
+GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
+```
+
+5. Run `python -m alembic upgrade head` (adds the `google_tokens` table) and restart uvicorn.
+   The dashboard then shows **Connect Google Calendar**, and each task with a due date gets **Add to Calendar**.
+
+Tokens are stored on the backend in `google_tokens` (one row per user) and refreshed automatically.
+After sign-in, Google sends the browser back to the first origin in `FRONTEND_ORIGINS`.
+
 ## Deployment (Railway)
 
 Three Railway services in one project: **Postgres**, **backend**, and **frontend**.
@@ -370,6 +397,8 @@ Both app folders already have a `railway.json`, so Railway knows how to build an
    | `JWT_SECRET` | a new random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `FRONTEND_ORIGINS` | the frontend's public URL, e.g. `https://task-frontend.up.railway.app` |
    | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_TEST_RECIPIENT` | Resend settings (see above) |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google OAuth client |
+   | `GOOGLE_REDIRECT_URI` | `https://<backend>.up.railway.app/auth/google/callback` (also add it, and the frontend URL as a JS origin, to the OAuth client) |
 
    `backend/railway.json` runs `alembic upgrade head` before each deploy, then
    starts uvicorn on Railway's `$PORT` with **one worker** (live updates are in

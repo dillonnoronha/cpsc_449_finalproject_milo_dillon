@@ -1,7 +1,8 @@
 import { STATUS_LABELS, formatDue } from "../taskUtils.js";
 
-// One task in the list: title, due date, holiday warning, and action buttons.
-export default function TaskItem({ task, holiday, onStatusChange, onEdit, onDelete, onRemind }) {
+// One task in the list: title, due date, holiday warning, and action buttons
+// (status, edit, email reminder, add to Google Calendar, delete).
+export default function TaskItem({ task, holiday, onStatusChange, onEdit, onDelete, onRemind, calendarConnected, onAddToCalendar }) {
   return (
     <li className={`card task ${task.status}`}>
       <div className="task-main">
@@ -30,6 +31,17 @@ export default function TaskItem({ task, holiday, onStatusChange, onEdit, onDele
         >
           Email reminder
         </button>
+        {/* Only shown once Google Calendar is connected; needs a due date too. */}
+        {calendarConnected && (
+          <button
+            className="secondary"
+            onClick={() => onAddToCalendar(task)}
+            disabled={!task.due_date}
+            title={task.due_date ? "Add to Google Calendar" : "Add a due date first"}
+          >
+            Add to Calendar
+          </button>
+        )}
         <button className="danger" onClick={() => onDelete(task)}>Delete</button>
       </div>
     </li>

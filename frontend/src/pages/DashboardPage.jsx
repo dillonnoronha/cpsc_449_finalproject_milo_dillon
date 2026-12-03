@@ -3,6 +3,7 @@ import { apiRequest } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import TaskForm from "../components/TaskForm.jsx";
 import TaskItem from "../components/TaskItem.jsx";
+import GoogleCalendarBar from "../components/GoogleCalendarBar.jsx";
 import TaskStats from "../components/TaskStats.jsx";
 import { findNearbyHoliday, localDay } from "../taskUtils.js";
 import { useTaskSocket } from "../useTaskSocket.js";
@@ -15,6 +16,7 @@ export default function DashboardPage() {
   const [holidaysByYear, setHolidaysByYear] = useState({});
   const [editingId, setEditingId] = useState(null);
   const [message, setMessage] = useState("");
+  const [google, setGoogle] = useState({ configured: false, connected: false });
 
   // Load this user's tasks from GET /tasks.
   const loadTasks = useCallback(() => {
@@ -22,6 +24,23 @@ export default function DashboardPage() {
       .then(setTasks)
       .catch((err) => setMessage(err.message));
   }, [token]);
+
+  // Ask the backend if Google Calendar is set up and connected (GET /auth/google/status).
+  const loadGoogleStatus = useCallback(() => {
+    apiRequest("/auth/google/status", { token })
+      .then(setGoogle)
+      .catch(() => setGoogle({ configured: false, connected: false }));
+  }, [token]);
+
+  // When the page opens: load the Google status, and if we just came back from
+  // Google's sign-in page (?google=connected), show a message and clean up the URL.
+  useEffect(() => {
+    loadGoogleStatus();
+    const result = new URLSearchParams(window.location.search).get("google");
+    if (result === "connected") setMessage("Google Calendar connected.");
+    if (result === "cancelled") setMessage("Google Calendar connection was cancelled.");
+    if (result) window.history.replaceState(null, "", "/");
+  }, [loadGoogleStatus]);
 
   // The WebSocket calls loadTasks when it connects and whenever tasks change.
   const liveStatus = useTaskSocket(token, loadTasks);
@@ -85,6 +104,18 @@ export default function DashboardPage() {
     }
   }
 
+  // POST /tasks/{id}/calendar, which creates an event on the user's Google Calendar.
+  async function addToCalendar(task) {
+    setMessage("");
+    try {
+      await apiRequest(`/tasks/${task.id}/calendar`, { method: "POST", token });
+      setMessage(`Added "${task.title}" to your Google Calendar.`);
+    } catch (err) {
+      setMessage(`Couldn't add it to your calendar: ${err.message}`);
+      if (err.status === 409) loadGoogleStatus(); // not connected anymore
+    }
+  }
+
   const allHolidays = Object.values(holidaysByYear).flat();
 
   return (
@@ -95,6 +126,8 @@ export default function DashboardPage() {
       </div>
 
       <TaskStats tasks={tasks} token={token} />
+
+      <GoogleCalendarBar status={google} token={token} onChange={loadGoogleStatus} onMessage={setMessage} />
 
       <h2>Add a task</h2>
       <TaskForm onSave={createTask} />
@@ -117,6 +150,8 @@ export default function DashboardPage() {
               onEdit={(t) => setEditingId(t.id)}
               onDelete={deleteTask}
               onRemind={remindTask}
+              calendarConnected={google.connected}
+              onAddToCalendar={addToCalendar}
             />
           )
         )}
