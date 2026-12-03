@@ -402,14 +402,15 @@ Both app folders already have a `railway.json`, so Railway knows how to build an
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google OAuth client |
    | `GOOGLE_REDIRECT_URI` | `https://<backend>.up.railway.app/auth/google/callback` (also add it, and the frontend URL as a JS origin, to the OAuth client) |
 
-   `backend/railway.json` runs `alembic upgrade head` before each deploy, then
+   In **Settings → Config-as-code**, set the config file path to `/backend/railway.json`
+   (Railway does not look inside the root directory for it). That file runs `alembic upgrade head` before each deploy, then
    starts uvicorn on Railway's `$PORT` with **one worker** (live updates are in
    memory). Railway checks `GET /health/db` before switching traffic.
    Generate a public domain under the service's Networking settings.
 3. **frontend:** new service from the same repo, root directory `frontend`.
    Set `VITE_API_BASE_URL` to the backend's public `https://` URL (no trailing
    slash). Vite bakes it in at build time, so redeploy after changing it.
-   `frontend/railway.json` runs `npm run build` and serves the result with
+   Set its config file path to `/frontend/railway.json`, which runs `npm run build` and serves the result with
    `npm start` (Vite preview on `$PORT`).
 4. Put the frontend's public URL in the backend's `FRONTEND_ORIGINS` and redeploy
    the backend. The browser then uses `wss://` for live updates automatically.
