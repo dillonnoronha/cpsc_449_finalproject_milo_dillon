@@ -1,8 +1,11 @@
-.env
-.env.*
-!.env.example
+# Python
+__pycache__/
+*.pyc
 .venv/
 venv/
-__pycache__/
-*.py[cod]
-.pytest_cache/
+
+# Secrets (never commit real credentials)
+.env
+
+# Node (frontend, later)
+node_modules/
