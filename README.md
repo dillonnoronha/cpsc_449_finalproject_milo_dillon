@@ -1,6 +1,8 @@
-# Task Management System
+# Taskly
 
 **CPSC 449 — Web Back-End Engineering | Semester Project**
+
+Taskly is a simple task manager: sign up, track your tasks and due dates, and see your progress.
 
 A simple web-based task manager that helps users organize personal tasks, track deadlines, and monitor progress. This project focuses on core backend functionality rather than advanced productivity features or AI.
 

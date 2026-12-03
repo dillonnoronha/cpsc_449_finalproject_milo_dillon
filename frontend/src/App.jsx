@@ -30,7 +30,7 @@ function NavBar() {
   if (!user) return null;
   return (
     <nav className="navbar">
-      <strong>Task Manager</strong>
+      <strong>Taskly</strong>
       <Link to="/">Dashboard</Link>
       {user.role === "admin" && <Link to="/admin">Admin</Link>}
       <span className="spacer" />

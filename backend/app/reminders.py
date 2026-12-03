@@ -52,7 +52,7 @@ def send_email(to_address: str, subject: str, text: str) -> str:
         response = httpx.post(
             RESEND_URL,
             headers={"Authorization": f"Bearer {api_key}"},
-            json={"from": f"Task Manager <{sender}>", "to": [to_address], "subject": subject, "text": text},
+            json={"from": f"Taskly <{sender}>", "to": [to_address], "subject": subject, "text": text},
             timeout=10,
         )
     except httpx.HTTPError:
@@ -80,5 +80,5 @@ def send_task_reminder(task_id: Annotated[int, Path(ge=1, le=2**31 - 1)], db: Db
     # Resend's test mode only delivers to approved inboxes, so for demos every
     # reminder can go to one address set in RESEND_TEST_RECIPIENT.
     to_address = os.environ.get("RESEND_TEST_RECIPIENT") or user.email
-    message_id = send_email(to_address, f"Task reminder: {task.title}", build_reminder_text(task))
+    message_id = send_email(to_address, f"Taskly reminder: {task.title}", build_reminder_text(task))
     return ReminderResponse(task_id=task.id, message_id=message_id)

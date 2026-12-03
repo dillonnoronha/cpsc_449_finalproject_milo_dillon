@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
-app = FastAPI(title="Task Management API", lifespan=lifespan)
+app = FastAPI(title="Taskly API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=frontend_origins(),
@@ -51,7 +51,7 @@ async def validate_request(request: Request, exc: RequestValidationError):
 
 @app.get("/")
 def root():
-    return {"message": "Task Management API is running"}
+    return {"message": "Taskly API is running"}
 
 
 @app.get("/health/db")

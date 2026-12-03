@@ -30,7 +30,7 @@ export default function LoginPage() {
 
   return (
     <div className="page narrow">
-      <h1>Log in</h1>
+      <h1>Log in to Taskly</h1>
       <form onSubmit={handleSubmit} className="card form">
         <label>
           Email
