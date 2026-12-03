@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from . import admin, holidays, reminders
+from . import admin, analytics, holidays, register, reminders
 from .auth import CurrentUser, login, router as auth_router
 from .config import frontend_origins
 from .database import DbSession, database_error, engine
@@ -37,6 +37,8 @@ app.include_router(task_events_router)
 app.include_router(admin.router)  # Dillon: GET /admin/users (admin only)
 app.include_router(holidays.router)  # Dillon: Nager.Date public holidays
 app.include_router(reminders.router)  # Dillon: Resend reminder emails
+app.include_router(register.router)  # POST /auth/register (sign up)
+app.include_router(analytics.router)  # GET /analytics (task stats)
 TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 

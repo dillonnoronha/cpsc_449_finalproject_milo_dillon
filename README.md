@@ -22,6 +22,7 @@ and Alembic. Apply the existing migrations before starting it.
 | --- | --- | --- |
 | GET | `/` | Public, 200 with application status |
 | GET | `/health/db` | Public, 200 when PostgreSQL responds, 503 otherwise |
+| POST | `/auth/register` | Public, 201 with the new user (role is always `user`); 409 if the email is taken; 422 for a bad email or a password under 8 characters |
 | POST | `/auth/login` | Public, 200 with an expiring JWT bearer token |
 | GET | `/auth/me` | Signed in, 200 with `id`, `name`, `email`, and `role` |
 | POST | `/tasks` | Signed-in owner, 201 with the created task |
@@ -29,6 +30,7 @@ and Alembic. Apply the existing migrations before starting it.
 | GET | `/tasks/{task_id}` | Signed-in owner, 200 with the requested task |
 | PUT | `/tasks/{task_id}` | Signed-in owner, 200 with the updated task |
 | DELETE | `/tasks/{task_id}` | Signed-in owner, 204 with an empty body |
+| GET | `/analytics` | Signed in, 200 with `total_tasks`, `todo`, `in_progress`, `completed`, `overdue`, `completion_rate` for your own tasks |
 | GET | `/admin/users` | Admin only: 401 without a token, 403 for a regular user, 200 with every user's `id`, `name`, `email`, `role` |
 | GET | `/holidays/{year}` | Public, 200 with that year's public holidays from Nager.Date (`?country=US` optional) |
 | GET | `/holidays/check?date=YYYY-MM-DD` | Public, 200 saying whether the date is on or within 3 days of a holiday |
@@ -49,8 +51,6 @@ all writable values you want to retain. Use a timezone offset in due dates.
 
 ## Planned Features
 
-- **Registration:** Allow users to create accounts. Login is implemented.
-- **Basic analytics:** The dashboard already shows totals and completion %; it switches to `GET /analytics` once that backend route exists.
 - **Google Calendar:** Add task deadlines to the user's calendar (OAuth 2.0).
 
 ## Planned Technology Stack
@@ -75,13 +75,6 @@ all writable values you want to retain. Use a timezone offset in due dates.
 
 Our own FastAPI service will also expose authenticated endpoints for managing users and tasks.
 
-## Planned Backend Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| POST | `/auth/register` | Create an account. |
-| GET | `/analytics` | Retrieve basic task statistics. |
-
 ## Team Responsibilities
 
 | Student 1 — Kamilo Ramirez (Core Backend) | Student 2 — Dillon Noronha (Frontend & Integrations) |
@@ -104,7 +97,7 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 - [x] Add users/task relationship and Alembic migrations
 - [x] Seed 3 fictional users and 12 repeatable development tasks
 - [x] Build JWT login
-- [ ] Build registration
+- [x] Build registration
 - [x] Implement owner-scoped task CRUD
 - [x] Provide a database-backed admin role guard
 - [x] Implement the protected admin endpoint and UI
@@ -115,7 +108,7 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 - [x] Connect Resend API (reminder emails)
 - [x] Implement owner-scoped WebSocket task notifications
 - [x] Connect real-time task notifications to the client
-- [ ] Add task analytics endpoint (`GET /analytics`)
+- [x] Add task analytics endpoint (`GET /analytics`)
 - [ ] Test the application
 - [ ] Deploy frontend, backend, and database
 - [ ] Prepare project presentation and demonstration
@@ -289,7 +282,7 @@ Open `http://localhost:5173` and log in with a demo account.
 | Page | Who can see it | What it does |
 | --- | --- | --- |
 | `/login` | Everyone | Email + password login (`POST /auth/login`, then `GET /auth/me`) |
-| `/register` | Everyone | Sign-up form for `POST /auth/register` (shows a notice until that route exists) |
+| `/register` | Everyone | Sign-up form for `POST /auth/register`, then logs you in |
 | `/` | Signed in | Task dashboard: stats, add/edit/delete, status dropdown, holiday warnings, email reminders, live updates |
 | `/admin` | Admins | Table of all users from `GET /admin/users` |
 

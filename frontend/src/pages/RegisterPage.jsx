@@ -3,8 +3,8 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api.js";
 import { useAuth } from "../auth.jsx";
 
-// Sign-up form. Sends name, email, and password to POST /auth/register
-// (Kamilo's backend route), then logs the new user in.
+// Sign-up form. Sends name, email, and password to POST /auth/register,
+// then logs the new user in.
 export default function RegisterPage() {
   const { token, login } = useAuth();
   const navigate = useNavigate();
@@ -25,12 +25,9 @@ export default function RegisterPage() {
       await login(email, password);
       navigate("/");
     } catch (err) {
-      // 404/405 means the backend route hasn't been added yet.
-      if (err.status === 404 || err.status === 405) {
-        setError("Registration isn't available on the backend yet. Use a demo account for now.");
-      } else {
-        setError(err.message);
-      }
+      // 409 = email already used, 422 = a field didn't pass the backend's checks.
+      if (err.status === 422) setError("Check your details: valid email and a password of 8+ characters.");
+      else setError(err.message);
     }
   }
 
