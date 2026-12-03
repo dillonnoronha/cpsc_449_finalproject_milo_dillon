@@ -9,7 +9,7 @@ A simple web-based task manager that helps users organize personal tasks, track 
 Students and other busy users often struggle to keep track of tasks and due dates. Our application provides a straightforward dashboard where users can create, update, complete, and delete their tasks in one place.
 
 **Category:** Productivity / Task Management  
-**Status:** In development  
+**Status:** In development (checkpoint 3: frontend, RBAC, live updates, 2 of 3 APIs)  
 **Student 1:** Kamilo Ramirez  
 **Student 2:** Dillon Noronha
 
@@ -29,6 +29,11 @@ and Alembic. Apply the existing migrations before starting it.
 | GET | `/tasks/{task_id}` | Signed-in owner, 200 with the requested task |
 | PUT | `/tasks/{task_id}` | Signed-in owner, 200 with the updated task |
 | DELETE | `/tasks/{task_id}` | Signed-in owner, 204 with an empty body |
+| GET | `/admin/users` | Admin only: 401 without a token, 403 for a regular user, 200 with every user's `id`, `name`, `email`, `role` |
+| GET | `/holidays/{year}` | Public, 200 with that year's public holidays from Nager.Date (`?country=US` optional) |
+| GET | `/holidays/check?date=YYYY-MM-DD` | Public, 200 saying whether the date is on or within 3 days of a holiday |
+| POST | `/tasks/{task_id}/reminder` | Signed-in owner, 200 after emailing a reminder through Resend; 503 if `RESEND_API_KEY` is not set |
+| WS | `/ws/tasks` | Signed-in owner, live "tasks changed" notifications (see below) |
 
 Both roles use the same owner-scoped task routes. A task owned by someone else,
 an unowned task, and a nonexistent task all return 404 on item routes. Existing
@@ -45,9 +50,8 @@ all writable values you want to retain. Use a timezone offset in due dates.
 ## Planned Features
 
 - **Registration:** Allow users to create accounts. Login is implemented.
-- **Admin functionality:** Add protected administrative features using the backend role guard.
-- **Basic analytics:** Display task totals and completion statistics.
-- **Integrations:** Show public holidays, optionally add deadlines to Google Calendar, and send email reminders.
+- **Basic analytics:** The dashboard already shows totals and completion %; it switches to `GET /analytics` once that backend route exists.
+- **Google Calendar:** Add task deadlines to the user's calendar (OAuth 2.0).
 
 ## Planned Technology Stack
 
@@ -77,7 +81,6 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 | --- | --- | --- |
 | POST | `/auth/register` | Create an account. |
 | GET | `/analytics` | Retrieve basic task statistics. |
-| GET | `/admin/users` | List users using the admin guard. See the contract below. |
 
 ## Team Responsibilities
 
@@ -104,14 +107,15 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 - [ ] Build registration
 - [x] Implement owner-scoped task CRUD
 - [x] Provide a database-backed admin role guard
-- [ ] Implement the protected admin endpoint and UI
-- [ ] Build task dashboard
-- [ ] Connect public holiday API
+- [x] Implement the protected admin endpoint and UI
+- [x] Build React frontend with login/register pages and protected routes
+- [x] Build task dashboard (create, edit, delete, status, stats)
+- [x] Connect public holiday API (Nager.Date)
 - [ ] Connect Google Calendar API
-- [ ] Connect Resend API
+- [x] Connect Resend API (reminder emails)
 - [x] Implement owner-scoped WebSocket task notifications
-- [ ] Connect real-time task notifications to the client
-- [ ] Add task analytics
+- [x] Connect real-time task notifications to the client
+- [ ] Add task analytics endpoint (`GET /analytics`)
 - [ ] Test the application
 - [ ] Deploy frontend, backend, and database
 - [ ] Prepare project presentation and demonstration
@@ -262,7 +266,88 @@ A write body may contain `title` (required), `description`, `status`, and
 
 Keep tokens and passwords out of screenshots and shared Postman exports.
 
-### Admin route contract for Dillon
+## Frontend (React) — Windows PowerShell
+
+The React app lives in `frontend/` (Vite + React Router). It needs Node.js 18 or
+newer. Start the backend first (above), and make sure `backend/.env` contains:
+
+```dotenv
+FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
+
+Then, in a second terminal from the repository root:
+
+```powershell
+Set-Location .\frontend
+npm install
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+npm run dev
+```
+
+Open `http://localhost:5173` and log in with a demo account.
+
+| Page | Who can see it | What it does |
+| --- | --- | --- |
+| `/login` | Everyone | Email + password login (`POST /auth/login`, then `GET /auth/me`) |
+| `/register` | Everyone | Sign-up form for `POST /auth/register` (shows a notice until that route exists) |
+| `/` | Signed in | Task dashboard: stats, add/edit/delete, status dropdown, holiday warnings, email reminders, live updates |
+| `/admin` | Admins | Table of all users from `GET /admin/users` |
+
+Frontend files:
+
+| File | Purpose |
+| --- | --- |
+| `src/api.js` | `apiRequest()` helper: adds the bearer token, reads JSON and errors |
+| `src/auth.jsx` | Login state (token in `localStorage`, user from `/auth/me`) |
+| `src/App.jsx` | Routes plus `ProtectedRoute` and `AdminRoute` |
+| `src/useTaskSocket.js` | WebSocket client: sends the token first, reloads tasks on `ready`/`tasks.changed`, reconnects |
+| `src/pages/*.jsx` | Login, Register, Dashboard, Admin pages |
+| `src/components/*.jsx` | Task form, task row, stats boxes |
+| `src/taskUtils.js` | Status labels, counting stats, date helpers, nearby-holiday check |
+
+`AdminRoute` only hides the page in the browser. The real protection is the
+backend: `GET /admin/users` uses the `AdminUser` guard and returns 403 to regular
+users even if they call it directly.
+
+### Demo script
+
+1. Log in as `demo.user@example.com` in a normal window and in a private window.
+2. Add a task due near a holiday (for example Nov 27). Both windows show it with
+   a "near Thanksgiving Day" warning, without refreshing.
+3. Change its status, edit it, then delete it in one window and watch the other.
+4. Log in as `demo.admin@example.com`. The **Admin** link appears and lists all
+   users. A regular user has no Admin link, `/admin` redirects them, and calling
+   `GET /admin/users` with their token returns 403.
+
+### Third-party API settings (backend/.env)
+
+```dotenv
+# Nager.Date (public, no key). Both optional.
+NAGER_DATE_BASE_URL=https://date.nager.at/api/v3
+DEFAULT_COUNTRY_CODE=US
+
+# Resend (private API key from https://resend.com/api-keys).
+RESEND_API_KEY=re_...
+# Optional: a sender on a domain you verified in Resend.
+RESEND_FROM=
+# Optional for demos: Resend's test mode only delivers to the email you
+# signed up with, so send every reminder there.
+RESEND_TEST_RECIPIENT=you@example.com
+```
+
+Without `RESEND_API_KEY`, the "Email reminder" button shows "Email reminders are
+not set up on the server." Holiday results are cached in memory per year and
+country, so Nager.Date is called at most once per year shown.
+
+### Deploying the frontend (Railway)
+
+Create a second Railway service with its root directory set to `frontend`.
+`frontend/railway.json` builds with `npm run build` and starts with `npm start`
+(Vite preview on Railway's `$PORT`). Set `VITE_API_URL` to the backend's public
+`https://` URL **before** building, and add the frontend's public URL to the
+backend's `FRONTEND_ORIGINS`.
+
+### Admin route contract (implemented in `backend/app/admin.py`)
 
 In Dillon's `backend/app/admin.py`, import `AdminUser` and use it as a
 typed dependency on the handler:
@@ -293,7 +378,7 @@ checks the stored `admin` role on every request. The example selects only
 response fields. This branch supplies the guard, and Dillon owns the actual
 admin route and client.
 
-### Nager.Date handoff
+### Nager.Date handoff (done: now in `backend/app/holidays.py`)
 
 The available Dillon commit, `8faae68`, has three provider modules:
 `backend/app/routers/holidays.py`, `backend/app/services/holiday_service.py`,
