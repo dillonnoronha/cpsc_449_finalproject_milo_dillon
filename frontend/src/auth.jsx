@@ -9,20 +9,22 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem("token"));
   const [user, setUser] = useState(null);
 
-  // Whenever the token changes, ask the backend who we are (GET /auth/me).
-  // If the token is bad or expired, log out.
+  // When the page first loads with a saved token, ask the backend who we are
+  // (GET /auth/me). If the token is bad or expired, log out.
   useEffect(() => {
-    if (!token) return;
+    if (!token || user) return;
     apiRequest("/auth/me", { token })
       .then(setUser)
       .catch(() => logout());
   }, [token]);
 
-  // Send email + password to POST /auth/login and save the token we get back.
+  // Send email + password to POST /auth/login, then load the user with GET /auth/me.
+  // Any error is thrown so the login page can show it.
   async function login(email, password) {
     const data = await apiRequest("/auth/login", { method: "POST", body: { email, password } });
+    const me = await apiRequest("/auth/me", { token: data.access_token });
     localStorage.setItem("token", data.access_token);
-    setUser(null);
+    setUser(me);
     setToken(data.access_token);
   }
 

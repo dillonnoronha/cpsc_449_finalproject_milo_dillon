@@ -9,6 +9,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   // Already logged in? Skip this page.
   if (token) return <Navigate to="/" replace />;
@@ -17,12 +18,14 @@ export default function LoginPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+    setBusy(true);
     try {
       await login(email, password);
       navigate("/");
     } catch (err) {
       setError(err.status === 401 ? "Wrong email or password." : err.message);
     }
+    setBusy(false);
   }
 
   return (
@@ -38,7 +41,7 @@ export default function LoginPage() {
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </label>
         {error && <p className="error">{error}</p>}
-        <button type="submit">Log in</button>
+        <button type="submit" disabled={busy}>{busy ? "Logging in..." : "Log in"}</button>
       </form>
       <p>
         No account? <Link to="/register">Register</Link>

@@ -11,11 +11,20 @@ export async function apiRequest(path, { method = "GET", body, token } = {}) {
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const response = await fetch(API_URL + path, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  // Give up after 10 seconds so a stuck request shows an error instead of hanging.
+  let response;
+  try {
+    response = await fetch(API_URL + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    // fetch only throws when it never got an answer: backend down, wrong URL, or CORS.
+    console.error(`Request to ${API_URL + path} failed. Is the backend running?`);
+    throw new Error(`Can't reach the backend at ${API_URL}. Is uvicorn running, and is this page's address in FRONTEND_ORIGINS?`);
+  }
 
   if (response.status === 204) return null; // e.g. DELETE has no body
   const data = await response.json().catch(() => null);
