@@ -10,6 +10,8 @@ A simple web-based task manager that helps users organize personal tasks, track 
 
 Students and other busy users often struggle to keep track of tasks and due dates. Our application provides a straightforward dashboard where users can create, update, complete, and delete their tasks in one place.
 
+**Live app:** https://usetaskly.up.railway.app  
+**Live API:** https://tasklyapi.up.railway.app (Swagger docs at https://tasklyapi.up.railway.app/docs)  
 **Category:** Productivity / Task Management  
 **Status:** Checkpoint 3: deployment ready (frontend, RBAC, live updates, Nager.Date + Resend, Railway config)  
 **Student 1:** Kamilo Ramirez  
