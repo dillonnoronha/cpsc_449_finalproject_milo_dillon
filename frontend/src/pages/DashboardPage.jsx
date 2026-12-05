@@ -85,7 +85,8 @@ export default function DashboardPage() {
     setEditingId(null);
   }
 
-  // DELETE /tasks/{id} after the user confirms.
+  // DELETE /tasks/{id} after the user confirms. The backend also removes
+  // the task's Google Calendar event if it has one.
   function deleteTask(task) {
     if (!window.confirm(`Delete "${task.title}"?`)) return;
     run(() => apiRequest(`/tasks/${task.id}`, { method: "DELETE", token }));
@@ -114,6 +115,7 @@ export default function DashboardPage() {
       setMessage(`Couldn't add it to your calendar: ${err.message}`);
       if (err.status === 409) loadGoogleStatus(); // not connected anymore
     }
+    loadTasks(); // refresh so the task shows "In calendar"
   }
 
   const allHolidays = Object.values(holidaysByYear).flat();

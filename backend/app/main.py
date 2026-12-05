@@ -11,6 +11,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from . import admin, analytics, google_calendar, holidays, register, reminders
+from .google_calendar import remove_calendar_event
 from .auth import CurrentUser, login, router as auth_router
 from .config import frontend_origins
 from .database import DbSession, database_error, engine
@@ -137,6 +138,7 @@ def update_task(task_id: TaskId, payload: TaskCreate, db: DbSession, user: Curre
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: TaskId, db: DbSession, user: CurrentUser):
     task = owned_task(task_id, user.id, db, for_write=True)
+    remove_calendar_event(db, user.id, task.google_event_id)  # also delete its Google Calendar event
     db.delete(task)
     owner_id = user.id
     commit_task(db)
