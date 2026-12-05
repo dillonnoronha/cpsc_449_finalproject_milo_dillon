@@ -2,9 +2,7 @@
 
 **CPSC 449 — Web Back-End Engineering | Semester Project**
 
-Taskly is a simple task manager: sign up, track your tasks and due dates, and see your progress.
-
-A simple web-based task manager that helps users organize personal tasks, track deadlines, and monitor progress. This project focuses on core backend functionality rather than advanced productivity features or AI.
+Taskly is a web-based task manager that helps users organize personal tasks, track deadlines, and monitor progress. This project focuses on core backend functionality: a secure REST + WebSocket API, a PostgreSQL database, role-based access control, and three third-party API integrations.
 
 ## Project Overview
 
@@ -13,14 +11,62 @@ Students and other busy users often struggle to keep track of tasks and due date
 **Live app:** https://usetaskly.up.railway.app  
 **Live API:** https://tasklyapi.up.railway.app (Swagger docs at https://tasklyapi.up.railway.app/docs)  
 **Category:** Productivity / Task Management  
-**Status:** Checkpoint 3: deployment ready (frontend, RBAC, live updates, Nager.Date + Resend, Railway config)  
+**Status:** Final: deployed on Railway with all core features  
 **Student 1:** Kamilo Ramirez  
 **Student 2:** Dillon Noronha
 
-## Implemented backend foundation
+## Major Features
 
-The backend uses Python 3.11, FastAPI, PostgreSQL, SQLAlchemy, Pydantic, psycopg,
-and Alembic. Apply the existing migrations before starting it.
+- **Accounts:** sign up, log in, and stay logged in with a JWT.
+- **Task CRUD:** create, view, edit, change status, and delete your own tasks, with optional due dates.
+- **Live updates:** changes made in one browser window show up in every other open window for the same user, without refreshing (WebSocket).
+- **Dashboard stats:** totals by status, completion %, and overdue count (`GET /analytics`).
+- **Admin role:** admins get an Admin page listing every user. Regular users can't reach it (403).
+- **Holiday warnings:** a task due on or near a US public holiday shows a warning (Nager.Date).
+- **Email reminders:** send yourself a reminder email for a task (Resend).
+- **Google Calendar:** connect your Google account and add a task's due date to your calendar (OAuth 2.0).
+
+## Backend Architecture
+
+The backend is a FastAPI app in `backend/app/`. Each file has one job:
+
+| Layer | Files | Responsibility |
+| --- | --- | --- |
+| App entry | `main.py` | Creates the app, CORS middleware, task CRUD routes, registers every router |
+| Routers | `auth.py`, `register.py`, `admin.py`, `analytics.py`, `holidays.py`, `reminders.py`, `google_calendar.py`, `task_events.py` | One router per feature area |
+| Auth / middleware | `auth.py` (`CurrentUser`, `AdminUser` dependencies), `security.py` | Token checks and role guards run before each protected route |
+| Services | `security.py` (password hashing, JWT), `holidays.py` (Nager.Date + cache), `reminders.py` (Resend), `google_calendar.py` (Google OAuth + Calendar) | Business logic and outside API calls |
+| Models | `models.py` | SQLAlchemy tables: `users`, `tasks`, `google_tokens` |
+| Schemas | `schemas.py`, `holiday_schemas.py` | Pydantic request/response validation |
+| Database | `database.py`, `migrations/` | Connection/session setup and Alembic migrations |
+
+The React frontend in `frontend/` only talks to this API. All secrets stay on the backend.
+
+## Database and Data Model
+
+PostgreSQL, accessed through SQLAlchemy 2 and versioned with Alembic migrations (`0001` → `0002` → `0003`).
+
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `users` | `id`, `name`, `email` (unique), `password_hash`, `role` (`user` or `admin`), `created_at` | Passwords are stored only as scrypt hashes |
+| `tasks` | `id`, `title`, `description`, `status` (`todo`, `in_progress`, `completed`), `due_date`, `created_at`, `user_id` → `users.id` | Every query filters by the signed-in owner |
+| `google_tokens` | `user_id` → `users.id` (primary key), `access_token`, `refresh_token`, `expires_at` | One row per user who connected Google Calendar. Deleted with the user |
+
+Relationships: one user has many tasks, and one user has at most one Google token row.
+
+## Authentication and Authorization (RBAC)
+
+- **Login:** `POST /auth/login` checks the password against its scrypt hash and returns an HS256 JWT that expires after 1 hour. The signing key is `JWT_SECRET` (an env var, never committed).
+- **Protected routes:** the `CurrentUser` dependency reads `Authorization: Bearer <token>`, verifies the signature and expiry, and loads the user from the database. A missing or bad token gets 401.
+- **Roles:** every user has a `role` of `user` or `admin`. Sign-up always creates `user`. Admins are created only by the provisioning script.
+- **Role guard:** the `AdminUser` dependency re-checks the role from the database on every request. `GET /admin/users` uses it, so a regular user gets **403** even if they call the URL directly.
+- **Ownership:** task routes only ever read or change the signed-in user's own tasks. Anyone else's task returns 404, even for admins.
+- **WebSocket:** the client sends its token as the first message (never in the URL), and only gets notified about its own tasks.
+- **Frontend:** `ProtectedRoute` and `AdminRoute` hide pages in the browser, but the backend checks above are the real security.
+
+## API Endpoint Summary
+
+Interactive docs: https://tasklyapi.up.railway.app/docs (Swagger).
 
 | Method | Route | Access and success response |
 | --- | --- | --- |
@@ -58,11 +104,7 @@ characters. Status is a trimmed string of 1–50 characters, defaulting to
 all writable fields while preserving the ID, owner, and creation timestamp. Send
 all writable values you want to retain. Use a timezone offset in due dates.
 
-## Planned Features
-
-- None right now. See the checklist below for what's left.
-
-## Planned Technology Stack
+## Technology Stack
 
 | Component | Technology |
 | --- | --- |
@@ -74,7 +116,7 @@ all writable values you want to retain. Use a timezone offset in due dates.
 | Deployment | Railway (`backend/railway.json`, `frontend/railway.json`) |
 | Version control | Git and GitHub |
 
-## Planned API Integrations
+## API Integrations
 
 | API | Access | Purpose |
 | --- | --- | --- |
@@ -82,7 +124,7 @@ all writable values you want to retain. Use a timezone offset in due dates.
 | [Google Calendar API](https://developers.google.com/workspace/calendar/api/guides/overview) | OAuth 2.0 | Allow users to add task deadlines to their calendar. |
 | [Resend API](https://resend.com/docs/api-reference/introduction) | API key | Send task reminder emails. |
 
-Our own FastAPI service will also expose authenticated endpoints for managing users and tasks.
+Our own FastAPI service is also a private API: every task, analytics, and admin endpoint requires a JWT.
 
 ## Team Responsibilities
 
@@ -118,8 +160,8 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 - [x] Implement owner-scoped WebSocket task notifications
 - [x] Connect real-time task notifications to the client
 - [x] Add task analytics endpoint (`GET /analytics`)
-- [ ] Test the application
-- [ ] Deploy frontend, backend, and database
+- [x] Test the application (end-to-end API and browser tests)
+- [x] Deploy frontend, backend, and database (Railway)
 - [ ] Prepare project presentation and demonstration
 
 ## Getting Started — Windows PowerShell
@@ -447,6 +489,31 @@ WHERE t.user_id IS NOT NULL AND u.id IS NULL; -- 0
 ```
 
 Secrets such as database passwords, JWT signing keys, OAuth client secrets, and Resend API keys must be stored in environment variables and **must not be committed to GitHub**.
+
+## Environment Variables
+
+| Variable | Where | Required | Purpose |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | backend | Yes | PostgreSQL URL with the `postgresql+psycopg://` prefix |
+| `JWT_SECRET` | backend | Yes | Random secret (32+ bytes) for signing login tokens |
+| `FRONTEND_ORIGINS` | backend | Yes for the browser | Comma-separated allowed frontend URLs (CORS). The first one is where Google sign-in returns to |
+| `DEMO_USER_PASSWORD`, `DEMO_ADMIN_PASSWORD` | backend | Only for demo accounts | Used by `scripts/provision_demo_accounts.py` |
+| `NAGER_DATE_BASE_URL`, `DEFAULT_COUNTRY_CODE` | backend | No | Holiday API address and default country (`US`) |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_TEST_RECIPIENT` | backend | For reminders | Resend key, sender, and optional test inbox |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | backend | For Google Calendar | OAuth client values from Google Cloud |
+| `VITE_API_BASE_URL` | frontend | Yes | Backend URL, baked in at build time |
+
+Templates: `backend/.env.example` and `frontend/.env.example`. Real values go in `backend/.env` and
+`frontend/.env.local` locally (both ignored by Git), or in Railway's Variables tab when deployed.
+
+## Known Limitations
+
+- **One backend worker:** live updates are kept in memory, so the API must run as one instance with one worker. Scaling out would need Redis or another shared message bus.
+- **Google Calendar is in Testing mode:** only Google accounts added as test users can connect. Publishing the app would need Google's verification.
+- **Resend test sender:** reminders go from `onboarding@resend.dev`, and in the demo they go to `RESEND_TEST_RECIPIENT`. Sending to real users needs a verified domain.
+- **Calendar events are one-way:** editing or deleting a task doesn't update an event already added to Google Calendar.
+- **No password reset or email verification.** Admin accounts can only be created with the provisioning script.
+- **Holidays are US by default** (the API accepts `?country=XX`, but the dashboard always uses the default).
 
 ## Project Scope
 
