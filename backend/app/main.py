@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from . import admin, analytics, google_calendar, holidays, register, reminders
-from .google_calendar import remove_calendar_event
+from .google_calendar import remove_calendar_event, update_calendar_event
 from .auth import CurrentUser, login, router as auth_router
 from .config import frontend_origins
 from .database import DbSession, database_error, engine
@@ -138,6 +138,7 @@ def update_task(task_id: TaskId, payload: TaskCreate, db: DbSession, user: Curre
     task.description = payload.description
     task.status = payload.status
     task.due_date = payload.due_date
+    update_calendar_event(db, user.id, task)  # move its Google Calendar event too
     result = TaskResponse.model_validate(task)
     owner_id = user.id
     commit_task(db)

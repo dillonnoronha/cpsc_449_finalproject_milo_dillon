@@ -58,7 +58,9 @@ def send_email(to_address: str, subject: str, text: str) -> str:
     except httpx.HTTPError:
         raise HTTPException(status_code=502, detail="Could not reach the email service.") from None
     if response.status_code >= 400:
-        raise HTTPException(status_code=502, detail="The email service rejected the reminder.")
+        # Pass along Resend's reason (for example "you can only send testing emails to your own address").
+        reason = response.json().get("message", "") if "json" in response.headers.get("content-type", "") else ""
+        raise HTTPException(status_code=502, detail=f"The email service rejected the reminder. {reason}".strip())
     return response.json().get("id", "")
 
 

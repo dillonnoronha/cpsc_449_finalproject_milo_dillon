@@ -270,3 +270,33 @@ def remove_calendar_event(db: DbSession, user_id: int, event_id: str | None) -> 
         httpx.delete(f"{EVENTS_URL}/{event_id}", headers={"Authorization": f"Bearer {access_token}"}, timeout=10)
     except (HTTPException, httpx.HTTPError, SQLAlchemyError):
         pass
+
+
+def update_calendar_event(db: DbSession, user_id: int, task: Task) -> None:
+    """Move a task's Google Calendar event to match the task after it's edited.
+
+    Called when the task is updated. If the due date was removed, the event is deleted.
+    Best effort like remove_calendar_event: the task edit still saves if Google fails.
+    """
+    if not task.google_event_id:
+        return
+    if task.due_date is None:
+        remove_calendar_event(db, user_id, task.google_event_id)
+        task.google_event_id = None
+        return
+    changes = {
+        "summary": f"Taskly: {task.title}",
+        "description": task.description or "",
+        "start": {"dateTime": task.due_date.isoformat()},
+        "end": {"dateTime": (task.due_date + timedelta(minutes=30)).isoformat()},
+    }
+    try:
+        access_token = valid_access_token(db, user_id)
+        httpx.patch(
+            f"{EVENTS_URL}/{task.google_event_id}",
+            headers={"Authorization": f"Bearer {access_token}"},
+            json=changes,
+            timeout=10,
+        )
+    except (HTTPException, httpx.HTTPError, SQLAlchemyError):
+        pass
