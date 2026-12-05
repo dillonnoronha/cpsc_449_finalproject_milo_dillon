@@ -35,3 +35,18 @@ class Task(Base):
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     seed_key: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
     user: Mapped[User | None] = relationship(back_populates="tasks")
+
+
+class GoogleToken(Base):
+    """A user's Google Calendar login, saved after they click "Connect Google Calendar".
+
+    One row per user. The refresh token lets us get new access tokens later
+    without asking the user to sign in to Google again.
+    """
+
+    __tablename__ = "google_tokens"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    access_token: Mapped[str] = mapped_column(Text, nullable=False)
+    refresh_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

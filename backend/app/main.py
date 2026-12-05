@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from . import admin, analytics, google_calendar, holidays, register, reminders
 from .auth import CurrentUser, login, router as auth_router
 from .config import frontend_origins
 from .database import DbSession, database_error, engine
@@ -24,7 +25,7 @@ async def lifespan(app: FastAPI):
     engine.dispose()
 
 
-app = FastAPI(title="Task Management API", lifespan=lifespan)
+app = FastAPI(title="Taskly API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=frontend_origins(),
@@ -33,6 +34,12 @@ app.add_middleware(
 )
 app.include_router(auth_router)
 app.include_router(task_events_router)
+app.include_router(admin.router)  # Dillon: GET /admin/users (admin only)
+app.include_router(holidays.router)  # Dillon: Nager.Date public holidays
+app.include_router(reminders.router)  # Dillon: Resend reminder emails
+app.include_router(register.router)  # POST /auth/register (sign up)
+app.include_router(analytics.router)  # GET /analytics (task stats)
+app.include_router(google_calendar.router)  # Google Calendar (OAuth 2.0)
 TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
@@ -45,7 +52,7 @@ async def validate_request(request: Request, exc: RequestValidationError):
 
 @app.get("/")
 def root():
-    return {"message": "Task Management API is running"}
+    return {"message": "Taskly API is running"}
 
 
 @app.get("/health/db")

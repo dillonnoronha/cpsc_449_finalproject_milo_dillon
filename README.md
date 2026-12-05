@@ -1,6 +1,8 @@
-# Task Management System
+# Taskly
 
 **CPSC 449 — Web Back-End Engineering | Semester Project**
+
+Taskly is a simple task manager: sign up, track your tasks and due dates, and see your progress.
 
 A simple web-based task manager that helps users organize personal tasks, track deadlines, and monitor progress. This project focuses on core backend functionality rather than advanced productivity features or AI.
 
@@ -8,8 +10,10 @@ A simple web-based task manager that helps users organize personal tasks, track 
 
 Students and other busy users often struggle to keep track of tasks and due dates. Our application provides a straightforward dashboard where users can create, update, complete, and delete their tasks in one place.
 
+**Live app:** https://usetaskly.up.railway.app  
+**Live API:** https://tasklyapi.up.railway.app (Swagger docs at https://tasklyapi.up.railway.app/docs)  
 **Category:** Productivity / Task Management  
-**Status:** In development  
+**Status:** Checkpoint 3: deployment ready (frontend, RBAC, live updates, Nager.Date + Resend, Railway config)  
 **Student 1:** Kamilo Ramirez  
 **Student 2:** Dillon Noronha
 
@@ -22,6 +26,7 @@ and Alembic. Apply the existing migrations before starting it.
 | --- | --- | --- |
 | GET | `/` | Public, 200 with application status |
 | GET | `/health/db` | Public, 200 when PostgreSQL responds, 503 otherwise |
+| POST | `/auth/register` | Public, 201 with the new user (role is always `user`); 409 if the email is taken; 422 for a bad email or a password under 8 characters |
 | POST | `/auth/login` | Public, 200 with an expiring JWT bearer token |
 | GET | `/auth/me` | Signed in, 200 with `id`, `name`, `email`, and `role` |
 | POST | `/tasks` | Signed-in owner, 201 with the created task |
@@ -29,6 +34,17 @@ and Alembic. Apply the existing migrations before starting it.
 | GET | `/tasks/{task_id}` | Signed-in owner, 200 with the requested task |
 | PUT | `/tasks/{task_id}` | Signed-in owner, 200 with the updated task |
 | DELETE | `/tasks/{task_id}` | Signed-in owner, 204 with an empty body |
+| GET | `/analytics` | Signed in, 200 with `total_tasks`, `todo`, `in_progress`, `completed`, `overdue`, `completion_rate` for your own tasks |
+| GET | `/admin/users` | Admin only: 401 without a token, 403 for a regular user, 200 with every user's `id`, `name`, `email`, `role` |
+| GET | `/holidays/{year}` | Public, 200 with that year's public holidays from Nager.Date (`?country=US` optional) |
+| GET | `/holidays/check?date=YYYY-MM-DD` | Public, 200 saying whether the date is on or within 3 days of a holiday |
+| POST | `/tasks/{task_id}/reminder` | Signed-in owner, 200 with `task_id` and Resend `message_id`; 422 if the task has no due date; 503 if `RESEND_API_KEY` is not set; 502 if Resend fails |
+| GET | `/auth/google/status` | Signed in, 200 with `configured` (server has Google keys) and `connected` (you linked your calendar) |
+| GET | `/auth/google/start` | Signed in, 200 with the Google sign-in `url`; 503 if Google isn't set up |
+| GET | `/auth/google/callback` | Google redirects here after sign-in; saves tokens, then redirects to the frontend with `?google=connected` |
+| DELETE | `/auth/google` | Signed in, 204; forgets your Google tokens |
+| POST | `/tasks/{task_id}/calendar` | Signed-in owner, 200 with `event_id`; adds a 30-minute event at the due date. 422 without a due date, 409 if Google isn't connected |
+| WS | `/ws/tasks` | Signed-in owner, live "tasks changed" notifications (see below) |
 
 Both roles use the same owner-scoped task routes. A task owned by someone else,
 an unowned task, and a nonexistent task all return 404 on item routes. Existing
@@ -44,10 +60,7 @@ all writable values you want to retain. Use a timezone offset in due dates.
 
 ## Planned Features
 
-- **Registration:** Allow users to create accounts. Login is implemented.
-- **Admin functionality:** Add protected administrative features using the backend role guard.
-- **Basic analytics:** Display task totals and completion statistics.
-- **Integrations:** Show public holidays, optionally add deadlines to Google Calendar, and send email reminders.
+- None right now. See the checklist below for what's left.
 
 ## Planned Technology Stack
 
@@ -58,7 +71,7 @@ all writable values you want to retain. Use a timezone offset in due dates.
 | Database | PostgreSQL |
 | Authentication | JWT |
 | Real-time communication | WebSockets |
-| Deployment | Railway (planned) |
+| Deployment | Railway (`backend/railway.json`, `frontend/railway.json`) |
 | Version control | Git and GitHub |
 
 ## Planned API Integrations
@@ -70,14 +83,6 @@ all writable values you want to retain. Use a timezone offset in due dates.
 | [Resend API](https://resend.com/docs/api-reference/introduction) | API key | Send task reminder emails. |
 
 Our own FastAPI service will also expose authenticated endpoints for managing users and tasks.
-
-## Planned Backend Endpoints
-
-| Method | Endpoint | Description |
-| --- | --- | --- |
-| POST | `/auth/register` | Create an account. |
-| GET | `/analytics` | Retrieve basic task statistics. |
-| GET | `/admin/users` | List users using the admin guard. See the contract below. |
 
 ## Team Responsibilities
 
@@ -101,17 +106,18 @@ Our own FastAPI service will also expose authenticated endpoints for managing us
 - [x] Add users/task relationship and Alembic migrations
 - [x] Seed 3 fictional users and 12 repeatable development tasks
 - [x] Build JWT login
-- [ ] Build registration
+- [x] Build registration
 - [x] Implement owner-scoped task CRUD
 - [x] Provide a database-backed admin role guard
-- [ ] Implement the protected admin endpoint and UI
-- [ ] Build task dashboard
-- [ ] Connect public holiday API
-- [ ] Connect Google Calendar API
-- [ ] Connect Resend API
+- [x] Implement the protected admin endpoint and UI
+- [x] Build React frontend with login/register pages and protected routes
+- [x] Build task dashboard (create, edit, delete, status, stats)
+- [x] Connect public holiday API (Nager.Date)
+- [x] Connect Google Calendar API
+- [x] Connect Resend API (reminder emails)
 - [x] Implement owner-scoped WebSocket task notifications
-- [ ] Connect real-time task notifications to the client
-- [ ] Add task analytics
+- [x] Connect real-time task notifications to the client
+- [x] Add task analytics endpoint (`GET /analytics`)
 - [ ] Test the application
 - [ ] Deploy frontend, backend, and database
 - [ ] Prepare project presentation and demonstration
@@ -262,55 +268,79 @@ A write body may contain `title` (required), `description`, `status`, and
 
 Keep tokens and passwords out of screenshots and shared Postman exports.
 
-### Admin route contract for Dillon
+## Frontend (React) — Windows PowerShell
 
-In Dillon's `backend/app/admin.py`, import `AdminUser` and use it as a
-typed dependency on the handler:
+The React app lives in `frontend/` (Vite + React Router). It needs Node.js 18 or
+newer. Start the backend first (above), and make sure `backend/.env` contains:
 
-```python
-from fastapi import APIRouter
-from sqlalchemy import select
-
-from app.auth import AdminUser
-from app.database import DbSession
-from app.models import User
-from app.schemas import UserSummary
-
-router = APIRouter(prefix="/admin", tags=["admin"])
-
-
-@router.get("/users", response_model=list[UserSummary])
-def list_users(db: DbSession, admin: AdminUser):
-    rows = db.execute(select(User.id, User.name, User.email, User.role).order_by(User.id))
-    return rows.mappings().all()
+```dotenv
+FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
 ```
 
-In `backend/app/main.py`, add `from . import admin` and register the router
-with `app.include_router(admin.router)` after app creation. The contract
-for `GET /admin/users` is 401 without a valid bearer token, 403 for a signed-in
-non-admin, and 200 with an array of user summaries for an admin. The guard
-checks the stored `admin` role on every request. The example selects only
-response fields. This branch supplies the guard, and Dillon owns the actual
-admin route and client.
+Then, in a second terminal from the repository root:
 
-### Nager.Date handoff
+```powershell
+Set-Location .\frontend
+npm install
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
+npm run dev
+```
 
-The available Dillon commit, `8faae68`, has three provider modules:
-`backend/app/routers/holidays.py`, `backend/app/services/holiday_service.py`,
-and `backend/app/schemas/holiday.py`. Port the holiday models to a distinct
-module such as `app/holiday_schemas.py` so the existing `app/schemas.py` remains
-the import target for auth and task models. Update both holiday imports, add
-`httpx` (Dillon's branch declares `0.28.1`), carry over the
-`NAGER_DATE_BASE_URL` and `DEFAULT_COUNTRY_CODE` settings, and register
-`holidays.router` in `app/main.py`. Dillon's settings module uses
-`pydantic-settings` (declared as `2.6.1`) if ported as-is. No database changes
-are needed for the holiday lookups.
+Open `http://localhost:5173` and log in with a demo account.
 
-Keep the Alembic migrations and existing users/tasks models as the integration
-base. Dillon's scaffold uses startup `create_all()`, uppercase enum roles and
-statuses, required task ownership, date-only due dates, and different password
-and foreign-key constraints. Port the provider modules independently of that
-scaffold. Calendar and Resend have no implementation in the available refs.
+| Page | Who can see it | What it does |
+| --- | --- | --- |
+| `/login` | Everyone | Email + password login (`POST /auth/login`, then `GET /auth/me`) |
+| `/register` | Everyone | Sign-up form for `POST /auth/register`, then logs you in |
+| `/` | Signed in | Task dashboard: stats, add/edit/delete, status dropdown, holiday warnings, email reminders, live updates |
+| `/admin` | Admins | Table of all users from `GET /admin/users` |
+
+Frontend files:
+
+| File | Purpose |
+| --- | --- |
+| `src/api.js` | `apiRequest()` helper: adds the bearer token, reads JSON and errors |
+| `src/auth.jsx` | Login state (token in `localStorage`, user from `/auth/me`) |
+| `src/App.jsx` | Routes plus `ProtectedRoute` and `AdminRoute` |
+| `src/useTaskSocket.js` | WebSocket client: sends the token first, reloads tasks on `ready`/`tasks.changed`, reconnects |
+| `src/pages/*.jsx` | Login, Register, Dashboard, Admin pages |
+| `src/components/*.jsx` | Task form, task row, stats boxes |
+| `src/taskUtils.js` | Status labels, counting stats, date helpers, nearby-holiday check |
+
+`AdminRoute` only hides the page in the browser. The real protection is the
+backend: `GET /admin/users` uses the `AdminUser` guard and returns 403 to regular
+users even if they call it directly.
+
+### Demo script
+
+1. Log in as `demo.user@example.com` in a normal window and in a private window.
+2. Add a task due near a holiday (for example Nov 27). Both windows show it with
+   a "near Thanksgiving Day" warning, without refreshing.
+3. Change its status, edit it, then delete it in one window and watch the other.
+4. Log in as `demo.admin@example.com`. The **Admin** link appears and lists all
+   users. A regular user has no Admin link, `/admin` redirects them, and calling
+   `GET /admin/users` with their token returns 403.
+
+### Third-party API settings (backend/.env)
+
+```dotenv
+# Nager.Date (public, no key). Both optional.
+NAGER_DATE_BASE_URL=https://date.nager.at/api/v3
+DEFAULT_COUNTRY_CODE=US
+
+# Resend (private API key from https://resend.com/api-keys).
+RESEND_API_KEY=re_...
+# Sender address. onboarding@resend.dev is Resend's test sender.
+RESEND_FROM_EMAIL=onboarding@resend.dev
+# Optional for demos: send every reminder here instead of the user's email.
+# delivered@resend.dev is Resend's test inbox that always accepts mail.
+RESEND_TEST_RECIPIENT=delivered@resend.dev
+```
+
+The "Email reminder" button is disabled until a task has a due date. On success
+it shows the Resend message id. Without `RESEND_API_KEY` it shows "Email
+reminders are not set up on the server." Holiday results are cached in memory per year and
+country, so Nager.Date is called at most once per year shown.
 
 ### Live task updates
 
@@ -332,23 +362,64 @@ Task notifications are in memory. Run the demo with one backend instance and
 one worker. Multiple instances or workers would need shared event delivery.
 Only successful task writes through this API trigger notifications.
 
-### Hosting and health
+### Google Calendar setup (OAuth 2.0)
 
-Railway is the planned host. Set the service root to `backend`, install
-`requirements.txt`, set `DATABASE_URL` (with the `postgresql+psycopg` driver
-prefix), `JWT_SECRET`, and the deployed `FRONTEND_ORIGINS`. Apply
-`python -m alembic upgrade head` once per release before accepting traffic.
-On a POSIX host that sets `PORT`, start with:
+1. In [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Google Calendar API**.
+2. **Google Auth platform → Get started**: app name `Taskly`, audience **External**. Under **Audience**, add the
+   Google accounts that will demo it as **test users**. Under **Data Access**, add the
+   `https://www.googleapis.com/auth/calendar.events.owned` scope.
+3. **Clients → Create client**, type **Web application**. Add JavaScript origin `http://localhost:5173` and
+   redirect URI `http://localhost:8000/auth/google/callback` (add the Railway URLs too once deployed).
+4. Put the values in `backend/.env` (never commit them):
 
-```sh
-python -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --workers 1 --ws-max-size 4096
+```dotenv
+GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+GOOGLE_REDIRECT_URI=http://localhost:8000/auth/google/callback
 ```
 
-Use `GET /` for process health and `GET /health/db` to verify connectivity.
-`/health/db` returns `{"status":"ok","database":"connected"}` with 200 or a
-503 on failure. It does not verify that migrations are current. This repository
-does not yet supply a hosted URL. Provision demo accounts only for the isolated
-demo environment.
+5. Run `python -m alembic upgrade head` (adds the `google_tokens` table) and restart uvicorn.
+   The dashboard then shows **Connect Google Calendar**, and each task with a due date gets **Add to Calendar**.
+
+Tokens are stored on the backend in `google_tokens` (one row per user) and refreshed automatically.
+After sign-in, Google sends the browser back to the first origin in `FRONTEND_ORIGINS`.
+
+## Deployment (Railway)
+
+Three Railway services in one project: **Postgres**, **backend**, and **frontend**.
+Both app folders already have a `railway.json`, so Railway knows how to build and start them.
+
+1. **Postgres:** add Railway's PostgreSQL database to the project.
+2. **backend:** new service from this GitHub repo, root directory `backend`.
+   Set these variables:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | `postgresql+psycopg://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}` (the app needs the `+psycopg` prefix, so don't paste Railway's plain `DATABASE_URL`) |
+   | `JWT_SECRET` | a new random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `FRONTEND_ORIGINS` | the frontend's public URL, e.g. `https://task-frontend.up.railway.app` |
+   | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_TEST_RECIPIENT` | Resend settings (see above) |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | from the Google OAuth client |
+   | `GOOGLE_REDIRECT_URI` | `https://<backend>.up.railway.app/auth/google/callback` (also add it, and the frontend URL as a JS origin, to the OAuth client) |
+
+   In **Settings → Config-as-code**, set the config file path to `/backend/railway.json`
+   (Railway does not look inside the root directory for it). That file runs `alembic upgrade head` before each deploy, then
+   starts uvicorn on Railway's `$PORT` with **one worker** (live updates are in
+   memory). Railway checks `GET /health/db` before switching traffic.
+   Generate a public domain under the service's Networking settings.
+3. **frontend:** new service from the same repo, root directory `frontend`.
+   Set `VITE_API_BASE_URL` to the backend's public `https://` URL (no trailing
+   slash). Vite bakes it in at build time, so redeploy after changing it.
+   Set its config file path to `/frontend/railway.json`, which runs `npm run build` and serves the result with
+   `npm start` (Vite preview on `$PORT`).
+4. Put the frontend's public URL in the backend's `FRONTEND_ORIGINS` and redeploy
+   the backend. The browser then uses `wss://` for live updates automatically.
+5. Optional demo logins: in the backend service's shell, set `DEMO_USER_PASSWORD`
+   and `DEMO_ADMIN_PASSWORD` and run
+   `python scripts/provision_demo_accounts.py --confirm-local-demo`.
+
+Check after deploying: `GET https://<backend>/health/db` returns 200, the
+frontend login works, and two browser windows update each other live.
 
 ### Verify seed counts and relationships
 
