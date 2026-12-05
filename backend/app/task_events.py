@@ -14,6 +14,7 @@ router = APIRouter()
 subscribers: dict[int, set[asyncio.Queue[None]]] = {}
 
 
+# Tell every open WebSocket of this user that their tasks changed.
 def publish_task_change(user_id: int) -> None:
     # The route calls this on the event loop after committing its write.
     for queue in subscribers.get(user_id, ()):
@@ -21,6 +22,7 @@ def publish_task_change(user_id: int) -> None:
             queue.put_nowait(None)
 
 
+# Verify the token sent over the WebSocket and return the user id and when the token expires.
 def authenticate(token: str) -> tuple[int, int]:
     user_id, expires_at = verify_token(token, get_signing_key())
     with SessionLocal() as db:
@@ -28,12 +30,14 @@ def authenticate(token: str) -> tuple[int, int]:
     return user_id, expires_at
 
 
+# Wait for change notices for this connection and send each one to the browser.
 async def send_changes(socket: WebSocket, queue: asyncio.Queue[None]) -> None:
     while True:
         await queue.get()
         await socket.send_json({"type": "tasks.changed"})
 
 
+# WS /ws/tasks: check the origin and token, then push 'tasks.changed' messages until the client leaves.
 @router.websocket("/ws/tasks")
 async def task_events(socket: WebSocket):
     origin = socket.headers.get("origin")

@@ -14,6 +14,7 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 bearer = HTTPBearer(auto_error=False)
 
 
+# Build the standard 401 error used when a login or token is missing or wrong.
 def unauthorized() -> HTTPException:
     return HTTPException(
         status_code=401,
@@ -22,6 +23,7 @@ def unauthorized() -> HTTPException:
     )
 
 
+# Get the JWT signing key, or answer 503 if JWT_SECRET isn't set on the server.
 def get_signing_key() -> bytes:
     try:
         return signing_key()
@@ -29,6 +31,7 @@ def get_signing_key() -> bytes:
         raise HTTPException(status_code=503, detail="Authentication unavailable.") from None
 
 
+# POST /auth/login: check the email and password, then return a JWT access token.
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: DbSession, response: Response):
     key = get_signing_key()
@@ -42,6 +45,7 @@ def login(payload: LoginRequest, db: DbSession, response: Response):
     return TokenResponse(access_token=issue_token(user.id, key), expires_in=TOKEN_TTL_SECONDS)
 
 
+# Read the Bearer token from the request, verify it, and return the signed-in user (401 if invalid).
 def get_current_user(
     db: DbSession,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
@@ -55,6 +59,7 @@ def get_current_user(
     return resolve_user(db, user_id)
 
 
+# Load the user with this id from the database, or answer 401 if they don't exist or can't log in.
 def resolve_user(db: DbSession, user_id: int) -> User:
     try:
         user = db.get(User, user_id)
@@ -68,11 +73,13 @@ def resolve_user(db: DbSession, user_id: int) -> User:
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+# GET /auth/me: return the signed-in user's id, name, email, and role.
 @router.get("/me", response_model=UserSummary)
 def read_profile(user: CurrentUser):
     return user
 
 
+# Allow the request only if the signed-in user's role is admin; otherwise answer 403.
 def require_admin(user: CurrentUser) -> User:
     if user.role != "admin":
         raise HTTPException(status_code=403, detail="Admin role required.")

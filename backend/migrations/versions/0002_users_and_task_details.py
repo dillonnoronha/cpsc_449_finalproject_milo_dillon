@@ -8,6 +8,7 @@ branch_labels = None
 depends_on = None
 
 
+# Create the users table and add owner, due date, and seed key columns to tasks.
 def upgrade():
     op.create_table(
         "users",
@@ -28,5 +29,6 @@ def upgrade():
     op.create_unique_constraint("uq_tasks_seed_key", "tasks", ["seed_key"])
 
 
+# Blocked on purpose so users and tasks can never be dropped by accident.
 def downgrade():
     raise RuntimeError("Destructive downgrades are disabled; preserve users and tasks.")

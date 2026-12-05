@@ -8,6 +8,7 @@ branch_labels = None
 depends_on = None
 
 
+# Create the original tasks table, or check that an existing one has the expected columns.
 def upgrade():
     inspector = sa.inspect(op.get_bind())
     if inspector.has_table("tasks"):
@@ -41,5 +42,6 @@ def upgrade():
     )
 
 
+# Blocked on purpose so tasks can never be dropped by accident.
 def downgrade():
     raise RuntimeError("Destructive downgrades are disabled; preserve existing task data.")

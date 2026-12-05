@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
 
+# The users table: one row per account, with a hashed password and a role (user or admin).
 class User(Base):
     __tablename__ = "users"
 
@@ -21,6 +22,7 @@ class User(Base):
     tasks: Mapped[list["Task"]] = relationship(back_populates="user")
 
 
+# The tasks table: one row per task, linked to the user who owns it.
 class Task(Base):
     __tablename__ = "tasks"
 
