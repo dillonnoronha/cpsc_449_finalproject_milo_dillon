@@ -34,6 +34,7 @@ TASKS = [
 ]
 
 
+# Insert or update the sample users and tasks used for development.
 def seed():
     with SessionLocal.begin() as session:
         # Serialize concurrent runs of this script within PostgreSQL.

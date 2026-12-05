@@ -24,10 +24,12 @@ engine = create_engine(parsed_url, pool_pre_ping=True, connect_args={"connect_ti
 SessionLocal = sessionmaker(bind=engine)
 
 
+# Parent class for every database table model.
 class Base(DeclarativeBase):
     pass
 
 
+# Open a database session for one request and close it when the request ends.
 def get_db():
     with SessionLocal() as session:
         yield session
@@ -35,5 +37,6 @@ def get_db():
 DbSession = Annotated[Session, Depends(get_db)]
 
 
+# Build the 503 error returned when the database can't be reached.
 def database_error() -> HTTPException:
     return HTTPException(status_code=503, detail="Database unavailable. Please try again later.")

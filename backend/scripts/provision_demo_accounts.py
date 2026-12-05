@@ -19,6 +19,7 @@ ACCOUNTS = (
 )
 
 
+# Create or update the demo user and demo admin accounts using passwords from the environment.
 def provision() -> None:
     passwords = [os.environ.get(variable, "") for _, _, _, variable in ACCOUNTS]
     if any(not 12 <= len(password) <= 1024 for password in passwords):

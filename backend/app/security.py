@@ -13,12 +13,14 @@ ISSUER = "task-manager"
 SCRYPT_OPTIONS = {"n": 2**17, "r": 8, "p": 1, "maxmem": 256 * 1024**2, "dklen": 32}
 
 
+# Turn a plain password into a salted scrypt hash for storing in the database.
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, **SCRYPT_OPTIONS)
     return f"scrypt-v1${salt.hex()}${digest.hex()}"
 
 
+# Check a plain password against a stored hash (takes the same time even if the user doesn't exist).
 def verify_password(password: str, stored: str | None) -> bool:
     # Spend comparable work on missing or unusable credentials.
     salt = bytes(16)
@@ -37,6 +39,7 @@ def verify_password(password: str, stored: str | None) -> bool:
     return hmac.compare_digest(actual, expected) and usable
 
 
+# Read JWT_SECRET from the environment; it must be at least 32 bytes long.
 def signing_key() -> bytes:
     key = os.environ.get("JWT_SECRET", "").encode("utf-8")
     if len(key) < 32:
@@ -44,6 +47,7 @@ def signing_key() -> bytes:
     return key
 
 
+# Base64url-encode bytes without the '=' padding, as JWTs require.
 def _encode(value: bytes) -> bytes:
     return base64.urlsafe_b64encode(value).rstrip(b"=")
 
@@ -51,6 +55,7 @@ def _encode(value: bytes) -> bytes:
 HEADER = _encode(b'{"alg":"HS256","typ":"JWT"}')
 
 
+# Create a signed JWT for this user that expires in one hour.
 def issue_token(user_id: int, key: bytes) -> str:
     claims = {"iss": ISSUER, "sub": str(user_id), "exp": int(time.time()) + TOKEN_TTL_SECONDS}
     payload = _encode(json.dumps(claims, separators=(",", ":")).encode("ascii"))
@@ -58,6 +63,7 @@ def issue_token(user_id: int, key: bytes) -> str:
     return (message + b"." + _encode(hmac.digest(key, message, "sha256"))).decode("ascii")
 
 
+# Check a JWT's signature, issuer, and expiry, and return the user id and expiry time inside it.
 def verify_token(token: str, key: bytes) -> tuple[int, int]:
     try:
         if len(token) > 600:

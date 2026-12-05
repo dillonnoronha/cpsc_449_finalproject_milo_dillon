@@ -20,6 +20,7 @@ from .schemas import TaskCreate, TaskResponse
 from .task_events import publish_task_change, router as task_events_router
 
 
+# Run when the app starts and stops; on shutdown, close all database connections.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
@@ -44,6 +45,7 @@ app.include_router(google_calendar.router)  # Google Calendar (OAuth 2.0)
 TaskId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 
+# Turn validation errors into 422 responses (with a generic message for bad login requests).
 @app.exception_handler(RequestValidationError)
 async def validate_request(request: Request, exc: RequestValidationError):
     if request.scope.get("endpoint") is login:
@@ -51,11 +53,13 @@ async def validate_request(request: Request, exc: RequestValidationError):
     return await request_validation_exception_handler(request, exc)
 
 
+# GET /: simple check that the API is running.
 @app.get("/")
 def root():
     return {"message": "Taskly API is running"}
 
 
+# GET /health/db: run a tiny query to prove the database is reachable (503 if not).
 @app.get("/health/db")
 def database_health(db: DbSession):
     try:
@@ -65,6 +69,7 @@ def database_health(db: DbSession):
     return {"status": "ok", "database": "connected"}
 
 
+# Save the current changes to the database, turning database errors into 422 or 503 responses.
 def commit_task(db: DbSession) -> None:
     try:
         db.commit()
@@ -76,6 +81,7 @@ def commit_task(db: DbSession) -> None:
         raise database_error() from None
 
 
+# Find a task that belongs to this user, or answer 404 (also used to lock the row before edits).
 def owned_task(task_id: int, user_id: int, db: DbSession, *, for_write: bool = False) -> Task:
     query = select(Task).where(Task.id == task_id, Task.user_id == user_id)
     if for_write:
@@ -89,6 +95,7 @@ def owned_task(task_id: int, user_id: int, db: DbSession, *, for_write: bool = F
     return task
 
 
+# POST /tasks: create a new task owned by the signed-in user and notify their live clients.
 @app.post("/tasks", response_model=TaskResponse, status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreate, db: DbSession, user: CurrentUser):
     task = Task(**payload.model_dump(), user_id=user.id)
@@ -108,6 +115,7 @@ def create_task(payload: TaskCreate, db: DbSession, user: CurrentUser):
     return result
 
 
+# GET /tasks: list all of the signed-in user's tasks, ordered by id.
 @app.get("/tasks", response_model=list[TaskResponse])
 def list_tasks(db: DbSession, user: CurrentUser):
     try:
@@ -116,11 +124,13 @@ def list_tasks(db: DbSession, user: CurrentUser):
         raise database_error() from None
 
 
+# GET /tasks/{id}: return one of the signed-in user's tasks.
 @app.get("/tasks/{task_id}", response_model=TaskResponse)
 def read_task(task_id: TaskId, db: DbSession, user: CurrentUser):
     return owned_task(task_id, user.id, db)
 
 
+# PUT /tasks/{id}: replace a task's title, description, status, and due date.
 @app.put("/tasks/{task_id}", response_model=TaskResponse)
 def update_task(task_id: TaskId, payload: TaskCreate, db: DbSession, user: CurrentUser):
     task = owned_task(task_id, user.id, db, for_write=True)
@@ -135,6 +145,7 @@ def update_task(task_id: TaskId, payload: TaskCreate, db: DbSession, user: Curre
     return result
 
 
+# DELETE /tasks/{id}: delete one of the user's tasks (and its Google Calendar event, if any).
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id: TaskId, db: DbSession, user: CurrentUser):
     task = owned_task(task_id, user.id, db, for_write=True)

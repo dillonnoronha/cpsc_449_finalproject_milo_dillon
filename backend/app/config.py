@@ -2,6 +2,7 @@
 import os
 
 
+# Read FRONTEND_ORIGINS and return the list of frontend URLs allowed to call this API.
 def frontend_origins() -> list[str]:
     return [
         value.strip().rstrip("/")
