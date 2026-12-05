@@ -226,6 +226,10 @@ def add_task_to_calendar(task_id: Annotated[int, Path(ge=1, le=2**31 - 1)], db: 
     if task.due_date is None:
         raise HTTPException(status_code=422, detail="Add a due date before adding it to your calendar.")
 
+    # Already added? Don't make a duplicate event.
+    if task.google_event_id:
+        return CalendarEvent(task_id=task.id, event_id=task.google_event_id)
+
     access_token = valid_access_token(db, user.id)
     event = {
         "summary": f"Taskly: {task.title}",
@@ -242,4 +246,27 @@ def add_task_to_calendar(task_id: Annotated[int, Path(ge=1, le=2**31 - 1)], db: 
     if response.status_code >= 400:
         raise HTTPException(status_code=502, detail="Google Calendar rejected the event.")
     data = response.json()
+
+    # Remember the event id so deleting the task can delete the event too.
+    task.google_event_id = data.get("id")
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise database_error() from None
     return CalendarEvent(task_id=task.id, event_id=data.get("id", ""), html_link=data.get("htmlLink"))
+
+
+def remove_calendar_event(db: DbSession, user_id: int, event_id: str | None) -> None:
+    """Delete a task's Google Calendar event, if it has one.
+
+    Called when the task is deleted. This is best effort: if Google is down or the
+    user disconnected Google, the task is still deleted and the event just stays.
+    """
+    if not event_id:
+        return
+    try:
+        access_token = valid_access_token(db, user_id)
+        httpx.delete(f"{EVENTS_URL}/{event_id}", headers={"Authorization": f"Bearer {access_token}"}, timeout=10)
+    except (HTTPException, httpx.HTTPError, SQLAlchemyError):
+        pass

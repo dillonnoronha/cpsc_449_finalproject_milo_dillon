@@ -44,12 +44,12 @@ The React frontend in `frontend/` only talks to this API. All secrets stay on th
 
 ## Database and Data Model
 
-PostgreSQL, accessed through SQLAlchemy 2 and versioned with Alembic migrations (`0001` → `0002` → `0003`).
+PostgreSQL, accessed through SQLAlchemy 2 and versioned with Alembic migrations (`0001` → `0002` → `0003` → `0004`).
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `users` | `id`, `name`, `email` (unique), `password_hash`, `role` (`user` or `admin`), `created_at` | Passwords are stored only as scrypt hashes |
-| `tasks` | `id`, `title`, `description`, `status` (`todo`, `in_progress`, `completed`), `due_date`, `created_at`, `user_id` → `users.id` | Every query filters by the signed-in owner |
+| `tasks` | `id`, `title`, `description`, `status` (`todo`, `in_progress`, `completed`), `due_date`, `created_at`, `google_event_id`, `user_id` → `users.id` | Every query filters by the signed-in owner |
 | `google_tokens` | `user_id` → `users.id` (primary key), `access_token`, `refresh_token`, `expires_at` | One row per user who connected Google Calendar. Deleted with the user |
 
 Relationships: one user has many tasks, and one user has at most one Google token row.
@@ -89,7 +89,7 @@ Interactive docs: https://tasklyapi.up.railway.app/docs (Swagger).
 | GET | `/auth/google/start` | Signed in, 200 with the Google sign-in `url`; 503 if Google isn't set up |
 | GET | `/auth/google/callback` | Google redirects here after sign-in; saves tokens, then redirects to the frontend with `?google=connected` |
 | DELETE | `/auth/google` | Signed in, 204; forgets your Google tokens |
-| POST | `/tasks/{task_id}/calendar` | Signed-in owner, 200 with `event_id`; adds a 30-minute event at the due date. 422 without a due date, 409 if Google isn't connected |
+| POST | `/tasks/{task_id}/calendar` | Signed-in owner, 200 with `event_id`; adds a 30-minute event at the due date (once per task). 422 without a due date, 409 if Google isn't connected. Deleting the task also deletes the event |
 | WS | `/ws/tasks` | Signed-in owner, live "tasks changed" notifications (see below) |
 
 Both roles use the same owner-scoped task routes. A task owned by someone else,
@@ -511,7 +511,7 @@ Templates: `backend/.env.example` and `frontend/.env.example`. Real values go in
 - **One backend worker:** live updates are kept in memory, so the API must run as one instance with one worker. Scaling out would need Redis or another shared message bus.
 - **Google Calendar is in Testing mode:** only Google accounts added as test users can connect. Publishing the app would need Google's verification.
 - **Resend test sender:** reminders go from `onboarding@resend.dev`, and in the demo they go to `RESEND_TEST_RECIPIENT`. Sending to real users needs a verified domain.
-- **Calendar events are one-way:** editing or deleting a task doesn't update an event already added to Google Calendar.
+- **Calendar sync is partial:** deleting a task deletes its Google Calendar event, but editing a task's title or due date doesn't update the event.
 - **No password reset or email verification.** Admin accounts can only be created with the provisioning script.
 - **Holidays are US by default** (the API accepts `?country=XX`, but the dashboard always uses the default).
 

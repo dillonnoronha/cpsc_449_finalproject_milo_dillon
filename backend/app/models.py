@@ -34,6 +34,8 @@ class Task(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     seed_key: Mapped[str | None] = mapped_column(String(100), unique=True, nullable=True)
+    # Id of the Google Calendar event made for this task (None if it was never added).
+    google_event_id: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     user: Mapped[User | None] = relationship(back_populates="tasks")
 
 

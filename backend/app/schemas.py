@@ -46,3 +46,4 @@ class TaskResponse(BaseModel):
     created_at: datetime
     user_id: int | None = None
     due_date: datetime | None = None
+    google_event_id: str | None = None

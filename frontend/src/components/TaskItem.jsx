@@ -32,7 +32,8 @@ export default function TaskItem({ task, holiday, onStatusChange, onEdit, onDele
           Email reminder
         </button>
         {/* Only shown once Google Calendar is connected; needs a due date too. */}
-        {calendarConnected && (
+        {calendarConnected && task.google_event_id && <span className="muted">📅 In calendar</span>}
+        {calendarConnected && !task.google_event_id && (
           <button
             className="secondary"
             onClick={() => onAddToCalendar(task)}
