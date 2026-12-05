@@ -511,7 +511,7 @@ Templates: `backend/.env.example` and `frontend/.env.example`. Real values go in
 - **One backend worker:** live updates are kept in memory, so the API must run as one instance with one worker. Scaling out would need Redis or another shared message bus.
 - **Google Calendar is in Testing mode:** only Google accounts added as test users can connect. Publishing the app would need Google's verification.
 - **Resend test sender:** reminders go from `onboarding@resend.dev`, and in the demo they go to `RESEND_TEST_RECIPIENT`. Sending to real users needs a verified domain.
-- **Calendar sync is partial:** deleting a task deletes its Google Calendar event, but editing a task's title or due date doesn't update the event.
+- **Calendar sync is one-way:** editing or deleting a task updates or deletes its Google Calendar event, but changes made in Google Calendar don't come back to Taskly.
 - **No password reset or email verification.** Admin accounts can only be created with the provisioning script.
 - **Holidays are US by default** (the API accepts `?country=XX`, but the dashboard always uses the default).
 
